@@ -3,36 +3,35 @@
 ## Product intent & audience
 
 - GymOS: single-page gym owner dashboard with Overview / Members / Payments tabs.
-- Data loaded from user-configured webhooks (n8n-style); falls back to built-in demo data.
-- No Supabase or database integration exists; `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` are unused. Treat adding a DB as a feature change, not a bug fix.
-- Webhook URLs and theme settings stored in browser (localStorage). Reminders via WhatsApp/Telegram links assuming Indian (+91) phone numbers.
+- Data now stored in Supabase (two tables: members, payments) with row-level security; adds, payments, renewals, and dues persist across refreshes/devices. Falls back to sample data on connection failure with a visible retry banner.
+- Webhook URLs and theme settings stored in browser (localStorage). Reminders via WhatsApp/Telegram links, India-only (+91) numbers — user confirmed this is desired.
 
 ## Brand personality & voice
 
-- Owner-facing operational tool; tone inferred as practical, functional, no marketing content.
+- Owner-facing operational tool; practical, functional tone, no marketing content.
 
 ## Visual design & UX direction
 
-- Existing design is final: user explicitly prohibits any change to visual design, layout, colors, fonts, spacing, icons, or aesthetic. All fixes must stay inside logic/data-handling code.
-- Members/payments tables already scroll horizontally on small screens; dialogs already shrink responsively — verified healthy, leave as-is.
-- Dashboard uses loading/empty/error states with retry banners; dialogs include Settings, Add member, Record payment.
+- Existing design is final: user prohibits any change to visual design, layout, colors, fonts, spacing, icons, or aesthetic. All work stays in logic/data-handling code.
+- Members/payments tables scroll horizontally on small screens; dialogs shrink responsively — verified healthy, leave as-is.
+- Loading/empty/error states with retry banners; dialogs for Settings, Add member, Record payment.
 
 ## Decisions, constraints & rationale
 
-- Framework: Vite + React.
-- Preserve design 100%; fix only functional bugs, runtime/console errors, and UI/UX glitches.
-- Data-rendering hardening uses fallbacks ("—", "N/A", "0", empty arrays) rather than crashing on malformed webhook payloads — this is data safety, not a visual change.
-- Known bug inventory identified in audit:
-  - Malformed/missing dates from webhook render as "NaN undefined undefined" — needs safe fallback.
-  - Duplicate cash-payment receipt IDs (collision in ID counter) breaks list keys.
-  - Phone helper treats a 10-digit local number starting with "91" as already having country code → wrong reminder number.
-  - Webhook settings "Clear all" clears fields but not error/feedback state consistently.
-  - Unused import (`useMemo`) causing build warnings.
-  - Renewal end-date calculation subtracts a day (`addPlanMonths`) — verify intent.
-- Non-numeric amounts from webhooks should render as ₹0 rather than breaking totals.
+- Framework: Vite + React. Preserve design 100%; fix only functional bugs and data safety.
+- Data-rendering hardening uses fallbacks ("—", "N/A", ₹0, empty arrays) rather than crashing on malformed data — treated as data safety, not a visual change.
+- Completed fixes (all verified via type checker, 6 tests, prod build, lint — zero errors):
+  - Safe date fallback for malformed/missing dates (was "NaN undefined undefined").
+  - Non-numeric amounts render as ₹0; all rendered fields have fallbacks.
+  - Duplicate cash-payment receipt IDs fixed (was breaking list keys).
+  - Phone helper no longer misroutes 10-digit numbers starting with "91".
+  - Settings "Clear all" now clears error/feedback state consistently.
+  - Removed unused `useMemo` import (build warnings gone).
+  - Dialog double-submit protection confirmed in place.
+- Supabase integration added per user decision; DB security posture verified correct.
+- Messaging: reminder buttons only confirm member/number locally — no messaging service connected; live sending requires real integration work.
 
 ## Open questions & assumptions
 
-- Assumed browser-only storage of webhook URLs and demo-data default is intentional; user asked whether to move member/payment data to a connected database (awaiting answer).
-- Assumed Indian (+91) phone prefix for reminders is acceptable; flexibility question pending.
-- Whether the day-subtraction in renewal date calculation is intentional or off-by-one.
+- Renewal end-date calculation subtracts a day (`addPlanMonths`) — intent unverified; likely off-by-one but unchanged.
+- Database schema/RLS policy details may need review if members or roles expand beyond single-owner use.
