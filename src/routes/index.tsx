@@ -100,6 +100,17 @@ function safeStatusFilter(value: string): StatusFilter {
   return STATUS_FILTERS.some((filter) => filter.id === value) ? (value as StatusFilter) : "all";
 }
 
+async function postWebhook(url: string, payload: Record<string, unknown>): Promise<boolean> {
+  if (!url.trim()) return false;
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) throw new Error(`The webhook returned ${response.status}.`);
+  return true;
+}
+
 function getMemberInitials(name: string): string {
   return name
     .trim()
@@ -232,16 +243,12 @@ function Index() {
     void (async () => {
       try {
         const stored = await loadGymData();
-        if (stored.members.length > 0 || stored.payments.length > 0) {
-          setData(stored);
-          setIsDemo(false);
-        } else {
-          setData(createDemoData());
-          setIsDemo(true);
-        }
+        setData(stored);
+        setIsDemo(false);
         setLoadError("");
       } catch (error) {
         setData(createDemoData());
+        setIsDemo(true);
         setLoadError(
           makeErrorMessage(error, "Could not load your data. Showing sample data instead."),
         );
@@ -328,14 +335,16 @@ function Index() {
     setIsSyncing(true);
     setLoadError("");
     try {
-      const stored = await loadGymData();
-      if (stored.members.length > 0 || stored.payments.length > 0) {
-        setData(stored);
-        setIsDemo(false);
-      } else {
-        setData(createDemoData());
-        setIsDemo(true);
+      // Give n8n a chance to push fresh data into the database before we read it.
+      if (endpoints.fetch.trim()) {
+        void fetch(endpoints.fetch, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+        }).catch(() => undefined);
       }
+      const stored = await loadGymData();
+      setData(stored);
+      setIsDemo(false);
       setToday(getIndiaToday());
       showToast("Your dashboard is up to date");
     } catch (error) {
@@ -454,12 +463,31 @@ function Index() {
     setAddError("");
     try {
       await saveNewMember(member, payment);
+      const payload = {
+        id: member.id,
+        name: member.name,
+        phone: member.phone,
+        plan: member.plan,
+        startDate: member.startDate,
+        endDate: member.endDate,
+        planFee: member.planFee,
+        amountPaid: member.amountPaid,
+        balanceDue: member.balanceDue,
+        mode: addDraft.mode,
+      };
       setData((current) => ({
         members: [member, ...current.members],
         payments: payment ? [payment, ...current.payments] : current.payments,
       }));
       setAddMemberOpen(false);
       showToast(`${member.name} was added successfully`);
+      if (endpoints.addMember.trim()) {
+        try {
+          await postWebhook(endpoints.addMember, payload);
+        } catch {
+          showToast("Member saved, but the Add Member webhook could not be reached.", "error");
+        }
+      }
       switchTab("members");
     } catch (error) {
       const message = makeErrorMessage(
@@ -567,12 +595,32 @@ function Index() {
     setPaymentError("");
     try {
       await savePayment(updatedMember, payment);
+      const payload = {
+        memberId: member.id,
+        memberName: member.name,
+        phone: member.phone,
+        action: paymentDraft.action,
+        plan: paymentDraft.action === "renew" ? selectedPlan.label : member.plan,
+        planMonths: paymentDraft.action === "renew" ? selectedPlan.months : member.planMonths,
+        amount,
+        mode: paymentDraft.mode,
+        startDate: updatedMember.startDate,
+        endDate: updatedMember.endDate,
+        balanceDue: updatedMember.balanceDue,
+      };
       setData((current) => ({
         members: current.members.map((item) => (item.id === member.id ? updatedMember : item)),
         payments: [payment, ...current.payments],
       }));
       setPaymentOpen(false);
       showToast(`Payment recorded for ${member.name}`);
+      if (endpoints.recordPayment.trim()) {
+        try {
+          await postWebhook(endpoints.recordPayment, payload);
+        } catch {
+          showToast("Payment saved, but the payment webhook could not be reached.", "error");
+        }
+      }
     } catch (error) {
       const message = makeErrorMessage(
         error,
@@ -585,11 +633,29 @@ function Index() {
     }
   }
 
-  function sendReminder(member: GymMember, channel: "whatsapp" | "telegram") {
-    const channelLabel = channel === "whatsapp" ? "WhatsApp" : "Telegram";
-    showToast(
-      `${channelLabel} reminder prepared for ${member.name} (${normalizePhone(member.phone)})`,
-    );
+  async function sendReminder(member: GymMember, channel: "whatsapp" | "telegram") {
+    const message = `Hi ${member.name}, friendly reminder from the gym that your membership is due for attention. Please contact us when convenient.`;
+    try {
+      const sentLive = await postWebhook(endpoints.notifications, {
+        toPhone: normalizePhone(member.phone),
+        memberName: member.name,
+        channel,
+        message,
+      });
+      showToast(
+        sentLive
+          ? `${channel === "whatsapp" ? "WhatsApp" : "Telegram"} reminder sent to ${member.name}`
+          : "Demo Mode: Action simulated locally",
+      );
+    } catch (error) {
+      showToast(
+        makeErrorMessage(
+          error,
+          "Could not reach the reminder webhook. Check its URL and CORS settings.",
+        ),
+        "error",
+      );
+    }
   }
 
   function handleMemberSearch(value: string) {
@@ -1167,9 +1233,9 @@ function Index() {
           <div className="rounded-xl bg-muted/70 p-3.5 text-xs leading-relaxed text-muted-foreground">
             <p className="font-medium text-foreground">Your data lives in Supabase</p>
             <p className="mt-1.5">
-              Members and payments are stored in your connected database. These webhooks let n8n
-              workflows act on that data — they are optional and not needed for the dashboard to
-              work.
+              Members and payments are stored in your connected database. These webhook URLs let
+              your n8n workflows react to dashboard actions — reminders, new members, and payments.
+              Leave a URL empty to skip that automation.
             </p>
           </div>
           <div className="sticky bottom-0 flex gap-2 border-t border-border bg-card pt-4">
