@@ -75,8 +75,7 @@ export function getRenewalStartDate(expiryDate: string, today: string): string {
 
 export function dayDifference(date: string, today: string): number {
   return Math.round(
-    (new Date(`${date}T00:00:00.000Z`).getTime() -
-      new Date(`${today}T00:00:00.000Z`).getTime()) /
+    (new Date(`${date}T00:00:00.000Z`).getTime() - new Date(`${today}T00:00:00.000Z`).getTime()) /
       86_400_000,
   );
 }
@@ -101,6 +100,7 @@ export function formatINR(amount: number): string {
 }
 
 export function dateInIndia(value: string): string {
+  if (typeof value !== "string") return "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
@@ -116,30 +116,113 @@ export function dateInIndia(value: string): string {
 }
 
 export function formatDate(value: string): string {
+  if (!value) return "—";
   const indiaDate = dateInIndia(value);
   const [year = "", month = "", day = ""] = indiaDate.split("-");
+  const monthNumber = Number(month);
+  if (
+    !/^\d{4}$/.test(year) ||
+    !Number.isInteger(monthNumber) ||
+    monthNumber < 1 ||
+    monthNumber > 12 ||
+    !/^(0[1-9]|[12]\d|3[01])$/.test(day)
+  ) {
+    return "—";
+  }
   const monthName = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(
-    new Date(Date.UTC(Number(year), Number(month) - 1, 1)),
+    new Date(Date.UTC(Number(year), monthNumber - 1, 1)),
   );
   return `${day} ${monthName} ${year}`;
 }
 
+export function makeCashPaymentId(existingCount: number): string {
+  const suffix = Date.now().toString(36).slice(-4);
+  return `CASH-${1000 + existingCount}${suffix}`;
+}
+
 export function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, "");
-  return digits.startsWith("91") ? digits : `91${digits}`;
+  // A 10-digit local number that happens to start with "91" (e.g. 9198xxxxxx)
+  // is still a local number: only strip a real 13-digit 91-prefixed value.
+  if (digits.length === 12 && digits.startsWith("91")) return digits;
+  return `91${digits}`;
 }
 
 export function createDemoData(now = new Date()): GymData {
   const today = getIndiaToday(now);
   const memberSeeds = [
-    { id: "1001", name: "Rahul Sharma", phone: "97282 30509", months: 1, endOffset: -3, paid: 0, due: 1500 },
-    { id: "1002", name: "Priya Patel", phone: "98765 43210", months: 3, endOffset: 2, paid: 4000, due: 0 },
-    { id: "1003", name: "Amit Verma", phone: "98110 22334", months: 6, endOffset: 84, paid: 7500, due: 0 },
-    { id: "1004", name: "Sneha Joshi", phone: "98980 45122", months: 1, endOffset: 7, paid: 1200, due: 300 },
-    { id: "1005", name: "Vikram Rathore", phone: "98290 11876", months: 3, endOffset: -20, paid: 3500, due: 500 },
-    { id: "1006", name: "Ananya Iyer", phone: "98401 77654", months: 12, endOffset: 190, paid: 13000, due: 0 },
-    { id: "1007", name: "Arjun Mehta", phone: "98991 00342", months: 1, endOffset: 42, paid: 1500, due: 0 },
-    { id: "1008", name: "Kavya Nair", phone: "98470 88901", months: 6, endOffset: -1, paid: 7200, due: 300 },
+    {
+      id: "1001",
+      name: "Rahul Sharma",
+      phone: "97282 30509",
+      months: 1,
+      endOffset: -3,
+      paid: 0,
+      due: 1500,
+    },
+    {
+      id: "1002",
+      name: "Priya Patel",
+      phone: "98765 43210",
+      months: 3,
+      endOffset: 2,
+      paid: 4000,
+      due: 0,
+    },
+    {
+      id: "1003",
+      name: "Amit Verma",
+      phone: "98110 22334",
+      months: 6,
+      endOffset: 84,
+      paid: 7500,
+      due: 0,
+    },
+    {
+      id: "1004",
+      name: "Sneha Joshi",
+      phone: "98980 45122",
+      months: 1,
+      endOffset: 7,
+      paid: 1200,
+      due: 300,
+    },
+    {
+      id: "1005",
+      name: "Vikram Rathore",
+      phone: "98290 11876",
+      months: 3,
+      endOffset: -20,
+      paid: 3500,
+      due: 500,
+    },
+    {
+      id: "1006",
+      name: "Ananya Iyer",
+      phone: "98401 77654",
+      months: 12,
+      endOffset: 190,
+      paid: 13000,
+      due: 0,
+    },
+    {
+      id: "1007",
+      name: "Arjun Mehta",
+      phone: "98991 00342",
+      months: 1,
+      endOffset: 42,
+      paid: 1500,
+      due: 0,
+    },
+    {
+      id: "1008",
+      name: "Kavya Nair",
+      phone: "98470 88901",
+      months: 6,
+      endOffset: -1,
+      paid: 7200,
+      due: 300,
+    },
   ];
   const members: GymMember[] = memberSeeds.map((seed) => {
     const plan = PLAN_OPTIONS.find((option) => option.months === seed.months) ?? PLAN_OPTIONS[0];
