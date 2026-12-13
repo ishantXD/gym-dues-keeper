@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project decisions
+- Keep GymOS UI and webhook-driven gym records in the existing TanStack Start app; use client-safe shared helpers and avoid adding a backend because the owner's n8n endpoints are the source of truth.
