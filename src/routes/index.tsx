@@ -1,18 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Activity,
-  ArrowDownLeft,
   BellRing,
   Check,
-  ChevronDown,
   CircleAlert,
   CircleCheck,
   Clock3,
   CreditCard,
   IndianRupee,
-  Menu,
   Moon,
-  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -309,7 +305,7 @@ function Index() {
     setToast({ message, kind });
   }
 
-  async function refreshData(url = endpoints.fetch, quiet = false) {
+  async function refreshData(url = endpoints.fetch) {
     setIsSyncing(true);
     setLoadError("");
     try {
@@ -329,7 +325,6 @@ function Index() {
     } finally {
       setIsSyncing(false);
     }
-    if (!quiet) return;
   }
 
   function switchTab(nextTab: Tab) {
@@ -600,10 +595,10 @@ function Index() {
       <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-3 sm:px-7">
-          <Link to="/" search={(previous) => previous} className="flex shrink-0 items-center gap-2.5" aria-label="GymOS home">
+          <Link to="/" search={{ tab: "overview", q: "", status: "all" }} className="flex shrink-0 items-center gap-2.5" aria-label="GymOS home">
             <BrandMark />
             <span className="text-[1.05rem] font-semibold tracking-tight">GymOS</span>
-            {demoMode && <span className="hidden rounded-full border border-border bg-muted px-2 py-1 text-[0.65rem] font-medium text-muted-foreground sm:inline-flex">Demo Mode</span>}
+            {demoMode && <span className="inline-flex rounded-full border border-border bg-muted px-2 py-1 text-[0.65rem] font-medium text-muted-foreground">Demo Mode</span>}
           </Link>
 
           <nav className="order-3 flex w-full items-center gap-1 rounded-xl bg-muted/70 p-1 sm:order-none sm:w-auto" role="tablist" aria-label="Main navigation">
@@ -653,6 +648,7 @@ function Index() {
             <div className="hidden h-6 w-px bg-border sm:block" />
             <button
               type="button"
+              aria-label="Record payment"
               onClick={() => openPayment()}
               disabled={members.length === 0}
               className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
@@ -662,6 +658,7 @@ function Index() {
             </button>
             <button
               type="button"
+              aria-label="Add member"
               onClick={openAddMember}
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -845,10 +842,10 @@ function Index() {
 
       <DialogFrame open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Webhook settings" description="Connect your gym's n8n workflows. Leave any URL empty to simulate that action in Demo Mode." className="settings-drawer">
         <form onSubmit={saveSettings} className="mt-6 space-y-5">
-          <EndpointField label="Fetch Data webhook" method="GET" value={settingsDraft.fetch} onChange={(value) => setSettingsDraft((current) => ({ ...current, fetch: value }))} placeholder="https://your-n8n-host/webhook/gym-data" contract='Response: { "members": [...], "payments": [...] }' />
-          <EndpointField label="Add Member webhook" method="POST" value={settingsDraft.addMember} onChange={(value) => setSettingsDraft((current) => ({ ...current, addMember: value }))} placeholder="https://your-n8n-host/webhook/new-member" contract='Member: { name, phone, plan, startDate, amountPaid, balanceDue, mode }' />
-          <EndpointField label="Payment / Ledger webhook" method="POST" value={settingsDraft.recordPayment} onChange={(value) => setSettingsDraft((current) => ({ ...current, recordPayment: value }))} placeholder="https://your-n8n-host/webhook/payment" contract='Payment: { memberId, action, plan, amount, mode, startDate, endDate }' />
-          <EndpointField label="Notification webhook" method="POST" value={settingsDraft.notifications} onChange={(value) => setSettingsDraft((current) => ({ ...current, notifications: value }))} placeholder="https://your-n8n-host/webhook/reminder" contract='Reminder: { toPhone, memberName, channel, message }' />
+          <EndpointField label="Fetch Data webhook" method="GET" value={settingsDraft.fetch} onChange={(value) => setSettingsDraft((current) => ({ ...current, fetch: value }))} placeholder="https://your-n8n-host/webhook/gym-data" contract={'Response: { "members": [{ "id": "1001", "name": "Rahul Sharma", "phone": "+919728230509", "plan": "1-Month Plan", "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD", "amountPaid": 1500, "balanceDue": 0, "status": "Active" }], "payments": [{ "paymentId": "pay_R7mN4kP9", "memberId": "1001", "memberName": "Rahul Sharma", "plan": "1-Month Plan", "mode": "UPI", "amount": 1500, "date": "YYYY-MM-DD" }] }'} />
+          <EndpointField label="Add Member webhook" method="POST" value={settingsDraft.addMember} onChange={(value) => setSettingsDraft((current) => ({ ...current, addMember: value }))} placeholder="https://your-n8n-host/webhook/new-member" contract={'Request: { "id": "1009", "name": "Rahul Sharma", "phone": "+919728230509", "plan": "1-Month Plan", "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD", "planFee": 1500, "amountPaid": 1500, "balanceDue": 0, "mode": "UPI" }'} />
+          <EndpointField label="Payment / Ledger webhook" method="POST" value={settingsDraft.recordPayment} onChange={(value) => setSettingsDraft((current) => ({ ...current, recordPayment: value }))} placeholder="https://your-n8n-host/webhook/payment" contract={'Request: { "memberId": "1001", "memberName": "Rahul Sharma", "phone": "+919728230509", "action": "renew", "plan": "1-Month Plan", "planMonths": 1, "amount": 1500, "mode": "UPI", "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD", "balanceDue": 0 }'} />
+          <EndpointField label="Notification webhook" method="POST" value={settingsDraft.notifications} onChange={(value) => setSettingsDraft((current) => ({ ...current, notifications: value }))} placeholder="https://your-n8n-host/webhook/reminder" contract={'Request: { "toPhone": "919728230509", "memberName": "Rahul Sharma", "channel": "whatsapp", "message": "Hi Rahul Sharma, friendly reminder from the gym..." }'} />
           <div className="rounded-xl bg-muted/70 p-3.5 text-xs leading-relaxed text-muted-foreground">
             <p className="font-medium text-foreground">Before connecting</p>
             <p className="mt-1.5">Your n8n webhook must accept requests from this app. If your browser blocks a request, allow this app’s origin in the workflow’s CORS settings.</p>
@@ -867,7 +864,7 @@ function Index() {
           <FormField label="Phone number">
             <div className="flex items-center rounded-[0.65rem] border border-border bg-background focus-within:ring-2 focus-within:ring-ring/40">
               <span className="shrink-0 border-r border-border px-3 text-sm text-muted-foreground">+91</span>
-              <input required inputMode="tel" pattern="[0-9\s()\-]{8,14}" value={addDraft.phone} onChange={(event) => setAddDraft((current) => ({ ...current, phone: event.target.value }))} placeholder="97282 30509" className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2.5 text-sm outline-hidden" />
+              <input required inputMode="tel" pattern="[0-9 ]{8,14}" value={addDraft.phone} onChange={(event) => setAddDraft((current) => ({ ...current, phone: event.target.value }))} placeholder="97282 30509" className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2.5 text-sm outline-hidden" />
             </div>
           </FormField>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1006,5 +1003,6 @@ function FormError({ message }: { message: string }) {
 }
 
 function EndpointField({ label, method, value, onChange, placeholder, contract }: { label: string; method: "GET" | "POST"; value: string; onChange: (value: string) => void; placeholder: string; contract: string }) {
-  return <div className="space-y-2"><label className="flex items-center justify-between gap-3 text-sm font-medium"><span>{label}</span><span className="rounded-md bg-muted px-1.5 py-0.5 text-[0.65rem] font-semibold text-muted-foreground">{method}</span></label><input type="url" inputMode="url" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="form-control text-sm" /><p className="break-words text-[0.7rem] leading-relaxed text-muted-foreground">Expected: <code>{contract}</code></p></div>;
+  const inputId = useId();
+  return <div className="space-y-2"><label htmlFor={inputId} className="flex items-center justify-between gap-3 text-sm font-medium"><span>{label}</span><span className="rounded-md bg-muted px-1.5 py-0.5 text-[0.65rem] font-semibold text-muted-foreground">{method}</span></label><input id={inputId} type="url" inputMode="url" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} aria-describedby={`${inputId}-contract`} className="form-control text-sm" /><p id={`${inputId}-contract`} className="break-words text-[0.7rem] leading-relaxed text-muted-foreground">Expected: <code className="whitespace-normal">{contract}</code></p></div>;
 }
